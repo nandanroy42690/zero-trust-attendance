@@ -18,7 +18,8 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun RoleSelectionScreen(
-    onRoleSelected: (String) -> Unit
+    onRoleSelected: (String) -> Unit,
+    onLogout: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -91,7 +92,26 @@ fun RoleSelectionScreen(
             onClick = { onRoleSelected("admin") }
         )
 
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(24.dp))
+
+        OutlinedButton(
+            onClick = onLogout,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = colors.error
+            )
+        ) {
+            Text(
+                text = "Sign out",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        Spacer(Modifier.height(28.dp))
 
         HorizontalDivider(
             color = colors.outlineVariant.copy(alpha = 0.5f)
