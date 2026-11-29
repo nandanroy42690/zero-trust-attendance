@@ -1,0 +1,1 @@
+build/\n*.o\n*.so\n*.dll\n*.dylib\n__pycache__/\n
