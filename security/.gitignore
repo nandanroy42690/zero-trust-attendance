@@ -1,1 +1,6 @@
-build/\n*.o\n*.so\n*.dll\n*.dylib\n__pycache__/\n
+build/
+*.o
+*.so
+*.dll
+*.dylib
+__pycache__/
