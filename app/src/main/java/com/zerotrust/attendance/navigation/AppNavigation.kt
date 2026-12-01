@@ -1,119 +1,127 @@
-
 package com.zerotrust.attendance.navigation
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.google.firebase.auth.FirebaseAuth
 import com.zerotrust.attendance.LoginScreen
-import com.zerotrust.attendance.ui.screens.AdminDashboard
-import com.zerotrust.attendance.ui.screens.RoleSelectionScreen
-import com.zerotrust.attendance.ui.screens.StudentDashboard
-import com.zerotrust.attendance.ui.screens.TeacherDashboard
-
-private const val TESTING_EMAIL = "test@gmail.com"
+import com.zerotrust.attendance.data.BackendAuthClient
+import com.zerotrust.attendance.data.InstitutionMembership
+import com.zerotrust.attendance.screens.AdminDashboard
+import com.zerotrust.attendance.screens.InstitutionSelectionScreen
+import com.zerotrust.attendance.screens.StudentDashboard
+import com.zerotrust.attendance.screens.TeacherDashboard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun AppNavigation(
-    modifier: Modifier = Modifier
-) {
+fun AppNavigation(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
+    val scope = rememberCoroutineScope()
+    var idToken by remember { mutableStateOf<String?>(null) }
+    var memberships by remember { mutableStateOf(emptyList<InstitutionMembership>()) }
+    var isSelectingInstitution by remember { mutableStateOf(false) }
+    var institutionError by remember { mutableStateOf<String?>(null) }
+
+    fun navigateForRole(role: String) {
+        val destination = when (role.uppercase()) {
+            "STUDENT" -> "student"
+            "TEACHER" -> "teacher"
+            "ADMIN" -> "admin"
+            else -> throw IllegalStateException("Your institution role is not supported.")
+        }
+        navController.navigate(destination) {
+            popUpTo("login") { inclusive = true }
+        }
+    }
 
     NavHost(
         navController = navController,
         startDestination = "login",
-        modifier = modifier
+        modifier = modifier,
     ) {
-
-        // Login
         composable("login") {
             LoginScreen(
-                onSignIn = {
-                    val email = FirebaseAuth.getInstance()
-                        .currentUser?.email
-
-                    val destination =
-                        if (email.equals(TESTING_EMAIL, ignoreCase = true)) {
-                            "role_selection"
-                        } else {
-                            "awaiting_role"
-                        }
-
-                    navController.navigate(destination) {
-                        popUpTo("login") {
-                            inclusive = true
+                onSignIn = { token, finish ->
+                    scope.launch {
+                        try {
+                            val resolvedMemberships = withContext(Dispatchers.IO) {
+                                BackendAuthClient.getMemberships(token)
+                            }
+                            if (resolvedMemberships.isEmpty()) {
+                                throw IllegalStateException("No active institution membership was found.")
+                            }
+                            idToken = token
+                            memberships = resolvedMemberships
+                            if (resolvedMemberships.size == 1) {
+                                val selected = withContext(Dispatchers.IO) {
+                                    BackendAuthClient.selectInstitution(
+                                        token,
+                                        resolvedMemberships.single().id,
+                                    )
+                                }
+                                navigateForRole(selected.role)
+                            } else {
+                                institutionError = null
+                                navController.navigate("institution")
+                            }
+                            finish(null)
+                        } catch (error: Exception) {
+                            FirebaseAuth.getInstance().signOut()
+                            idToken = null
+                            memberships = emptyList()
+                            finish(error.message ?: "Could not verify your institution account.")
                         }
                     }
-                }
-            )
-        }
-
-        // Original role-selection UI for testing account
-        composable("role_selection") {
-            RoleSelectionScreen(
-                onRoleSelected = { role ->
-                    navController.navigate(role)
                 },
-                onLogout = {
-                    FirebaseAuth.getInstance().signOut()
-
-                    navController.navigate("login") {
-                        popUpTo("role_selection") {
-                            inclusive = true
-                        }
-                    }
-                }
             )
         }
 
-        // Other accounts wait for backend role verification
-        composable("awaiting_role") {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp)
-            ) {
-                Text("Authentication successful")
-
-                Text(
-                    "Your institution account and role must be verified."
-                )
-
-                Button(
-                    onClick = {
-                        FirebaseAuth.getInstance().signOut()
-
-                        navController.navigate("login") {
-                            popUpTo("awaiting_role") {
-                                inclusive = true
+        composable("institution") {
+            InstitutionSelectionScreen(
+                memberships = memberships,
+                isLoading = isSelectingInstitution,
+                errorMessage = institutionError,
+                onSelect = { membership ->
+                    val token = idToken
+                    if (token != null) {
+                        isSelectingInstitution = true
+                        institutionError = null
+                        scope.launch {
+                            try {
+                                val selected = withContext(Dispatchers.IO) {
+                                    BackendAuthClient.selectInstitution(token, membership.id)
+                                }
+                                navigateForRole(selected.role)
+                            } catch (error: Exception) {
+                                institutionError = error.message
+                            } finally {
+                                isSelectingInstitution = false
                             }
                         }
                     }
-                ) {
-                    Text("Sign out")
-                }
-            }
+                },
+                onSignOut = {
+                    FirebaseAuth.getInstance().signOut()
+                    idToken = null
+                    memberships = emptyList()
+                    navController.navigate("login") {
+                        popUpTo("institution") { inclusive = true }
+                    }
+                },
+            )
         }
 
-        // Dashboards
-        composable("student") {
-            StudentDashboard()
-        }
-
-        composable("teacher") {
-            TeacherDashboard()
-        }
-
-        composable("admin") {
-            AdminDashboard()
-        }
+        composable("student") { StudentDashboard() }
+        composable("teacher") { TeacherDashboard() }
+        composable("admin") { AdminDashboard() }
     }
 }

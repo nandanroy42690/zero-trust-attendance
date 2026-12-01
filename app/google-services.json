@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "145750188186",
+    "project_id": "zerotrust-classroom-attendance",
+    "storage_bucket": "zerotrust-classroom-attendance.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:145750188186:android:7e6b17c14f524a767aff23",
+        "android_client_info": {
+          "package_name": "com.zerotrust.attendance"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDBsdE6X6Z8hdEhk3SMZ3OG8eVpvTKNKEc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -168,7 +168,7 @@ fun AppRoot(
 
 @Composable
 fun LoginScreen(
-    onSignIn: () -> Unit
+    onSignIn: (String, (String?) -> Unit) -> Unit
 ) {
     var email by rememberSaveable {
         mutableStateOf("")
@@ -344,13 +344,38 @@ fun LoginScreen(
                                         enteredEmail,
                                         password
                                     ).addOnCompleteListener { task ->
-
-                                        isLoading = false
-
                                         if (task.isSuccessful) {
-                                            password = ""
-                                            onSignIn()
+                                            val user = task.result?.user
+                                            if (user == null) {
+                                                isLoading = false
+                                                message = "Firebase sign-in returned no user."
+                                                auth.signOut()
+                                            } else {
+                                                user.getIdToken(true).addOnCompleteListener { tokenTask ->
+                                                    val idToken = if (tokenTask.isSuccessful) {
+                                                        tokenTask.result?.token
+                                                    } else {
+                                                        null
+                                                    }
+                                                    if (idToken.isNullOrBlank()) {
+                                                        isLoading = false
+                                                        message = "Could not obtain a Firebase ID token."
+                                                        auth.signOut()
+                                                    } else {
+                                                        onSignIn(idToken) { backendError ->
+                                                            isLoading = false
+                                                            if (backendError == null) {
+                                                                password = ""
+                                                            } else {
+                                                                auth.signOut()
+                                                                message = backendError
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         } else {
+                                            isLoading = false
                                             message =
                                                 task.exception?.localizedMessage
                                                     ?: "Sign in failed. Please try again."

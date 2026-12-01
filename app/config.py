@@ -21,3 +21,10 @@ class Config:
     )
 
     SECURITY_LIBRARY_PATH = os.environ.get("SECURITY_LIBRARY_PATH")
+
+    DATABASE_URL = os.environ.get("DATABASE_URL")
+    DB_USER = os.environ.get("DB_USER")
+    DB_PASSWORD = os.environ.get("DB_PASSWORD")
+    DB_HOST = os.environ.get("DB_HOST", "localhost")
+    DB_PORT = os.environ.get("DB_PORT", "5432")
+    DB_NAME = os.environ.get("DB_NAME", "zero_trust_attendance_dev")

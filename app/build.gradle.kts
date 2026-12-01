@@ -4,6 +4,10 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+val backendBaseUrl = providers.gradleProperty("backendBaseUrl")
+    .orElse("http://10.0.2.2:5000/")
+    .get()
+
 android {
     namespace = "com.zerotrust.attendance"
     compileSdk {
@@ -16,6 +20,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "BACKEND_BASE_URL", "\"$backendBaseUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -34,6 +39,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
