@@ -8,7 +8,7 @@ repository is `nandanroy42690/zero-trust-attendance`, branch `main`.
 ```text
 ┌──────────────────────────┐       deploys code       ┌─────────────────────────┐
 │ GitHub                   │ ───────────────────────▶ │ Render Web Service      │
-│ main + render.yaml       │                           │ Flask API + Gunicorn    │
+│ main + Dockerfile        │                           │ Flask API + C/OpenSSL   │
 └──────────────────────────┘                           └───────────┬─────────────┘
                                                                   │ DATABASE_URL
                                                                   ▼
@@ -22,12 +22,13 @@ Firebase Auth ◀── FIREBASE_SERVICE_ACCOUNT_JSON ── Render
 
 ## Before you click
 
-- The deployment files are already pushed to GitHub `main`.
+- The deployment files are pushed to GitHub `main`.
 - Create a Neon project first and keep its pooled connection string ready.
 - In Firebase Console, download a service account JSON for the same project
   used by the Android app. This is a **private server key**; do not commit it
   or paste it into chat.
-- This setup uses Render's **Free** web service. The initial database
+- This setup uses Render's **Free Docker web service**. The Dockerfile compiles
+  the C/OpenSSL engine. The initial database
   migration is run from your computer because Render's pre-deploy migration
   feature requires a paid plan.
 
@@ -50,35 +51,34 @@ postgresql://USER:PASSWORD@ep-example-pooler.REGION.aws.neon.tech/DB?sslmode=req
 Treat the real value like a password. Don’t include it in a screenshot, GitHub,
 or a message.
 
-## 2. Open the Blueprint setup in Render
+## 2. Switch the existing service to Docker
 
-Go to [Render Dashboard](https://dashboard.render.com/), sign in, then use this
-navigation:
+Go to [Render Dashboard](https://dashboard.render.com/) and open the existing
+`zero-trust-attendance` web service. Do not create a new service.
 
 ```text
-┌──────────────────────────────────────┐
-│ Render Dashboard                     │
-│                                      │
-│                         [+ New]      │
-│                            ├─ Web Service
-│                            ├─ PostgreSQL
-│                            └─ Blueprint   ◀ choose this
-└──────────────────────────────────────┘
+┌────────────────────────────────────────────┐
+│ Service → Settings                         │
+│                                            │
+│ Build                                      │
+│   Source                         [ Edit ]  │
+│   Runtime / Language             Docker    │
+│   Dockerfile path                ./Dockerfile
+└────────────────────────────────────────────┘
 ```
 
-1. Click **+ New → Blueprint**.
-2. If asked, connect your GitHub account and allow Render access to
-   `nandanroy42690/zero-trust-attendance`.
-3. Find that repository and click **Connect**.
-4. Name the Blueprint, for example `zero-trust-attendance`.
-5. Select branch **main**. Leave Blueprint path as **`render.yaml`**.
-6. Review the service Render plans to create. It should show
-   `zerotrust-classroom-attendance-api` as a Python web service.
+1. Open **Settings → Build → Source → Edit**.
+2. Change the runtime/language from **Python** to **Docker**.
+3. Set Dockerfile path to **`./Dockerfile`**.
+4. Save the change. Keep the existing **Free** plan and environment values.
+5. Render will build and deploy the Docker image from the connected GitHub
+   `main` branch.
 
-## 3. Enter the secrets
+## 3. Confirm the service secrets
 
-The Blueprint prompts for its two `sync: false` values during initial setup.
-Enter them in the Render form:
+The existing service should keep the configured values for `DATABASE_URL` and
+`FIREBASE_SERVICE_ACCOUNT_JSON`. If either is missing, add it under
+**Environment**:
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
@@ -91,11 +91,9 @@ Enter them in the Render form:
 └───────────────────────────────────┴──────────────────────────┘
 ```
 
-The Blueprint sets `FIREBASE_PROJECT_ID` to
-`zerotrust-classroom-attendance`, sets `FLASK_DEBUG=false`, and generates
-`SECRET_KEY` for you. Check the Firebase project ID matches your Firebase
-project. If it differs, update the value in the Render service’s **Environment**
-page after creation, or correct the Blueprint and push a commit first.
+Also confirm `FIREBASE_PROJECT_ID` is `zerotrust-classroom-attendance`,
+`FLASK_DEBUG` is `false`, and `SECRET_KEY` is set. Keep existing values when
+switching the service runtime.
 
 For `FIREBASE_SERVICE_ACCOUNT_JSON`, paste the complete JSON file contents,
 including the opening `{` and closing `}`. Render keeps environment values
@@ -122,17 +120,13 @@ py -m venv .venv
 Wait until the command prints that both migration files have been applied.
 Keep the Neon URL private and remove it from the PowerShell session when done.
 
-## 5. Create the Free web service
+## 5. Let Render deploy the Docker image
 
-Click **Deploy Blueprint** and choose **Free** for the web service plan. This
-Blueprint does not use a paid-only pre-deploy command. Render builds
-dependencies and starts the API with Gunicorn. Free services sleep after
-15 minutes without traffic and can take around a minute to wake up.
-
-Watch the Blueprint sync and service deploy pages. Wait for the build and
-deploy to finish successfully. The migrations were already run locally in the
-previous step. For later schema changes, run migrations from your computer
-before deploying code that needs those changes.
+Watch the service's deploy page. The Docker build compiles `libattendance.so`
+and runs a code-generation check before starting the API. Free services sleep
+after 15 minutes without traffic and can take around a minute to wake up.
+The Neon migrations were run locally in the previous step. For later schema
+changes, run migrations from your computer before deploying dependent code.
 
 ## 6. Check the live API
 
@@ -156,13 +150,15 @@ doesn’t become live:
 | Database connection or SSL error | Copy the pooled Neon URL again; keep its query options. |
 | Invalid service-account JSON | Paste the entire JSON object as the Render variable value. |
 | Database tables are missing | Rerun the local migration command and inspect its SQL error. |
+| `libattendance.so` missing | Check that the service runtime is Docker and the image build completed. |
 
 After initial setup, pushes to `main` can trigger automatic deploys. To see or
 change this, open the service’s **Settings → Build & Deploy** section.
 
 ## References
 
-- [Render Blueprints](https://render.com/docs/infrastructure-as-code)
+- [Render Docker services](https://render.com/docs/docker)
+- [Render free services](https://render.com/docs/free)
 - [Render Blueprint specification](https://render.com/docs/blueprint-spec)
 - [Render environment variables and secrets](https://render.com/docs/configure-environment-variables)
 - [Render pre-deploy commands](https://render.com/docs/deploys)
