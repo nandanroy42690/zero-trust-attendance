@@ -1,5 +1,8 @@
 # Render and Neon deployment
 
+For the complete dashboard walkthrough with visual diagrams and step-by-step
+clicks, see [RENDER_SETUP_VISUAL.md](RENDER_SETUP_VISUAL.md).
+
 ## 1. Create the Neon database
 
 Create a Neon project and database, then copy its **pooled** connection string
@@ -12,9 +15,9 @@ uses psycopg 3.
 
 Connect this repository to Render as a Blueprint and select `render.yaml`.
 The service builds with `pip install -r requirements.txt`, applies pending SQL
-migrations with `python -m app.db_cli migrate` during Render's pre-deploy step,
-then starts the Gunicorn WSGI server. A failed migration prevents the deploy
-from proceeding.
+migrations from your computer once before the first deploy, then starts the
+Gunicorn WSGI server. Render's pre-deploy migration command is a paid-plan
+feature; the Blueprint is configured to allow a Free web service.
 
 Set these environment values in the Render service dashboard:
 
@@ -31,10 +34,19 @@ or shared outside a trusted secret store.
 
 ## 3. Check the deployment
 
+Before the first deploy, run the migration command from your local checkout
+with `DATABASE_URL` set to the Neon connection string:
+
+```powershell
+$env:DATABASE_URL = "<Neon pooled connection string>"
+.\.venv\Scripts\python.exe -m app.db_cli migrate
+Remove-Item Env:DATABASE_URL
+```
+
 After the first successful deploy, open the Render service URL. The `/` health
 endpoint should return JSON with `"status": "running"`. Review the Render
-deploy logs to confirm the migrations were applied. Subsequent deploys skip
-migrations already recorded in `schema_migrations`.
+deploy logs to confirm the service started. For future schema changes, run
+the migration command locally before deploying the corresponding code.
 
 For local development, configure `DATABASE_URL` in the ignored `.env` file
 and run `python -m app.db_cli migrate`. The synthetic `seed-dev` command is

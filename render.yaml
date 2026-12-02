@@ -3,7 +3,6 @@ services:
     name: zerotrust-classroom-attendance-api
     runtime: python
     buildCommand: pip install -r requirements.txt
-    preDeployCommand: python -m app.db_cli migrate
     startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
     healthCheckPath: /
     envVars:
