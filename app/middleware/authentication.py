@@ -2,7 +2,7 @@
 from functools import wraps
 
 from firebase_admin import auth
-from flask import g, jsonify, request
+from flask import current_app, g, jsonify, request
 
 from app.services.firebase_service import verify_firebase_token
 
@@ -45,7 +45,7 @@ def require_authentication(view_function):
             return jsonify({"error": "Invalid Firebase token"}), 401
 
         except Exception:
-            # Log the full exception server-side in a later logging step.
+            current_app.logger.exception("Firebase ID token verification failed")
             return jsonify({"error": "Authentication service unavailable"}), 503
 
         return view_function(*args, **kwargs)

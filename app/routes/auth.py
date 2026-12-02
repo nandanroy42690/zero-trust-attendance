@@ -1,4 +1,4 @@
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from app.middleware.authentication import require_authentication
 from app.services.identity_service import (
@@ -17,6 +17,7 @@ def get_current_user():
         result = resolve_firebase_user(g.firebase_user["uid"])
     except Exception:
         # Keep database and internal details out of the authentication response.
+        current_app.logger.exception("Failed to resolve authenticated user profile")
         return jsonify({"error": "Authentication service unavailable"}), 503
 
     if result is None:
@@ -61,6 +62,7 @@ def select_institution():
                 "message": "Choose an active institution membership from GET /auth/me.",
             }), 403
     except Exception:
+        current_app.logger.exception("Failed to resolve selected institution membership")
         return jsonify({"error": "Authentication service unavailable"}), 503
 
     return jsonify({
