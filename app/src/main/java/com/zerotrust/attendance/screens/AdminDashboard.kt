@@ -17,13 +17,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun AdminDashboard() {
+fun AdminDashboard(onLogout: () -> Unit) {
     val colors = MaterialTheme.colorScheme
 
     var showStudents by remember { mutableStateOf(false) }
     var showTeachers by remember { mutableStateOf(false) }
     var showReports by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -32,13 +33,23 @@ fun AdminDashboard() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp, vertical = 24.dp)
     ) {
-        Text(
-            "ADMINISTRATION PORTAL",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp,
-            color = colors.primary
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "ADMINISTRATION PORTAL",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                color = colors.primary
+            )
+
+            TextButton(onClick = { showLogoutDialog = true }) {
+                Text("Logout", color = colors.error)
+            }
+        }
 
         Spacer(Modifier.height(12.dp))
 
@@ -263,6 +274,29 @@ fun AdminDashboard() {
             title = "Institution Settings",
             message = "Institution configuration will be available after backend integration.",
             onDismiss = { showSettings = false }
+        )
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text("Confirm Logout") },
+            text = { Text("Are you sure you want to log out?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                    }
+                ) {
+                    Text("Logout", color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 }

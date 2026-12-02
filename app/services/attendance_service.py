@@ -97,6 +97,50 @@ _INSERT_ATTENDANCE_SQL = text("""
     RETURNING id, recorded_at
 """)
 
+_ACTIVE_SESSIONS_SQL = text("""
+    SELECT s.id, s.course_id, c.name AS course_name, s.expires_at
+    FROM attendance_sessions AS s
+    JOIN courses AS c
+      ON c.id = s.course_id
+     AND c.institution_id = s.institution_id
+    JOIN enrollments AS e
+      ON e.institution_id = s.institution_id
+     AND e.course_id = s.course_id
+     AND e.membership_id = :membership_id
+     AND e.status = 'ACTIVE'
+    WHERE s.institution_id = :institution_id
+      AND s.status = 'ACTIVE'
+      AND s.expires_at > now()
+    ORDER BY s.expires_at
+""")
+
+_SESSION_RECORDS_SQL = text("""
+    SELECT ar.id, ar.recorded_at, u.full_name, u.email
+    FROM attendance_records AS ar
+    JOIN institution_memberships AS m
+      ON m.id = ar.student_membership_id
+     AND m.institution_id = ar.institution_id
+    JOIN users AS u ON u.id = m.user_id
+    JOIN attendance_sessions AS s
+      ON s.id = ar.session_id
+     AND s.institution_id = ar.institution_id
+    JOIN courses AS c
+      ON c.id = s.course_id
+     AND c.institution_id = s.institution_id
+    WHERE ar.institution_id = :institution_id
+      AND s.id = :session_id
+      AND (
+        :role = 'ADMIN'
+        OR EXISTS (
+          SELECT 1 FROM course_teachers AS ct
+          WHERE ct.institution_id = c.institution_id
+            AND ct.course_id = c.id
+            AND ct.membership_id = :membership_id
+        )
+      )
+    ORDER BY ar.recorded_at, u.full_name
+""")
+
 
 def list_courses(membership):
     """List active courses available to this institution membership."""
@@ -198,4 +242,50 @@ def mark_attendance(membership, session_id, code, device_id):
         session.rollback()
         raise
     finally:
+        session.close()
+
+
+def list_active_sessions(membership):
+    """List current sessions for courses in which this student is enrolled."""
+    session = get_tenant_session(membership["institution_id"])
+    try:
+        rows = session.execute(_ACTIVE_SESSIONS_SQL, {
+            "institution_id": membership["institution_id"],
+            "membership_id": membership["id"],
+        }).mappings().all()
+        return [
+            {
+                "id": str(row["id"]),
+                "course_id": str(row["course_id"]),
+                "course_name": row["course_name"],
+                "expires_at": row["expires_at"].isoformat(),
+            }
+            for row in rows
+        ]
+    finally:
+        session.rollback()
+        session.close()
+
+
+def list_session_records(membership, session_id):
+    """List attendance records for a teacher's assigned course session."""
+    session = get_tenant_session(membership["institution_id"])
+    try:
+        rows = session.execute(_SESSION_RECORDS_SQL, {
+            "institution_id": membership["institution_id"],
+            "session_id": session_id,
+            "role": membership["role"],
+            "membership_id": membership["id"],
+        }).mappings().all()
+        return [
+            {
+                "id": str(row["id"]),
+                "student_name": row["full_name"],
+                "student_email": row["email"],
+                "recorded_at": row["recorded_at"].isoformat(),
+            }
+            for row in rows
+        ]
+    finally:
+        session.rollback()
         session.close()

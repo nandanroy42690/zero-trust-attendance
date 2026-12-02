@@ -16,18 +16,46 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.zerotrust.attendance.data.ActiveAttendanceSession
+import com.zerotrust.attendance.data.AttendanceApiClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun StudentDashboard() {
+fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit) {
 
     val colors = MaterialTheme.colorScheme
 
     var showCodeDialog by remember { mutableStateOf(false) }
     var attendanceCode by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    var attendanceSucceeded by remember { mutableStateOf(false) }
+    var activeSessions by remember { mutableStateOf<List<ActiveAttendanceSession>>(emptyList()) }
+    var selectedSessionId by remember { mutableStateOf("") }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var isLoadingSessions by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var showInfoDialog by remember { mutableStateOf("") }
+    var showLogoutDialog by remember { mutableStateOf(false) }
 
-    // Placeholder values until backend integration
+    LaunchedEffect(idToken, membershipId) {
+        isLoadingSessions = true
+        try {
+            activeSessions = withContext(Dispatchers.IO) {
+                AttendanceApiClient.listActiveSessions(idToken, membershipId)
+            }
+            if (selectedSessionId.isBlank()) {
+                selectedSessionId = activeSessions.firstOrNull()?.id.orEmpty()
+            }
+        } catch (error: Exception) {
+            message = error.message ?: "Could not load active sessions."
+        } finally {
+            isLoadingSessions = false
+        }
+    }
+
+    // Summary metrics are populated in a later reporting slice.
     val attendancePercentage = 0
     val presentCount = 0
     val absentCount = 0
@@ -42,13 +70,23 @@ fun StudentDashboard() {
     ) {
 
         // Header
-        Text(
-            text = "STUDENT PORTAL",
-            color = colors.primary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "STUDENT PORTAL",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                color = colors.primary
+            )
+
+            TextButton(onClick = { showLogoutDialog = true }) {
+                Text("Logout", color = colors.error)
+            }
+        }
 
         Spacer(Modifier.height(8.dp))
 
@@ -231,7 +269,21 @@ fun StudentDashboard() {
                     onClick = {
                         attendanceCode = ""
                         message = ""
-                        showCodeDialog = true
+                        attendanceSucceeded = false
+                        isLoadingSessions = true
+                        scope.launch {
+                            try {
+                                activeSessions = withContext(Dispatchers.IO) {
+                                    AttendanceApiClient.listActiveSessions(idToken, membershipId)
+                                }
+                                selectedSessionId = activeSessions.firstOrNull()?.id.orEmpty()
+                            } catch (error: Exception) {
+                                message = error.message ?: "Could not load active sessions."
+                            } finally {
+                                isLoadingSessions = false
+                                showCodeDialog = true
+                            }
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -315,6 +367,35 @@ fun StudentDashboard() {
 
                     Spacer(Modifier.height(16.dp))
 
+                    when {
+                        isLoadingSessions -> CircularProgressIndicator()
+                        activeSessions.isEmpty() -> Text(
+                            "There are no active sessions for your enrolled courses. Ask your teacher to start one.",
+                            color = colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                        else -> {
+                            Text("Choose a class", fontWeight = FontWeight.SemiBold)
+                            activeSessions.forEach { session ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    RadioButton(
+                                        selected = selectedSessionId == session.id,
+                                        onClick = { selectedSessionId = session.id },
+                                    )
+                                    Text(
+                                        session.courseName,
+                                        modifier = Modifier.weight(1f),
+                                        fontSize = 14.sp,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+
                     OutlinedTextField(
                         value = attendanceCode,
                         onValueChange = { newValue ->
@@ -322,6 +403,7 @@ fun StudentDashboard() {
                                 .filter { it.isDigit() }
                                 .take(6)
                             message = ""
+                            attendanceSucceeded = false
                         },
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = {
@@ -339,7 +421,7 @@ fun StudentDashboard() {
 
                         Text(
                             text = message,
-                            color = colors.error,
+                            color = if (attendanceSucceeded) colors.primary else colors.error,
                             fontSize = 12.sp
                         )
                     }
@@ -348,14 +430,38 @@ fun StudentDashboard() {
             confirmButton = {
                 Button(
                     onClick = {
-                        message = if (attendanceCode.length != 6) {
-                            "Please enter a valid six-digit code."
-                        } else {
-                            "Backend connection is pending. Attendance has not been submitted."
+                        when {
+                            attendanceCode.length != 6 -> message = "Please enter a valid six-digit code."
+                            selectedSessionId.isBlank() -> message = "Choose an active class first."
+                            else -> scope.launch {
+                                isSubmitting = true
+                                message = ""
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        AttendanceApiClient.submitAttendance(
+                                            idToken, membershipId, selectedSessionId, attendanceCode,
+                                        )
+                                    }
+                                    message = "Attendance recorded successfully."
+                                    attendanceSucceeded = true
+                                    attendanceCode = ""
+                                    activeSessions = withContext(Dispatchers.IO) {
+                                        AttendanceApiClient.listActiveSessions(idToken, membershipId)
+                                    }
+                                    selectedSessionId = activeSessions.firstOrNull()?.id.orEmpty()
+                                } catch (error: Exception) {
+                                    attendanceSucceeded = false
+                                    message = error.message ?: "Could not record attendance."
+                                } finally {
+                                    isSubmitting = false
+                                }
+                            }
                         }
-                    }
+                    },
+                    enabled = !isSubmitting && !isLoadingSessions && activeSessions.isNotEmpty()
                 ) {
-                    Text("Submit")
+                    if (isSubmitting) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    else Text("Submit")
                 }
             },
             dismissButton = {
@@ -391,6 +497,29 @@ fun StudentDashboard() {
                     }
                 ) {
                     Text("OK")
+                }
+            }
+        )
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = { Text("Confirm Logout") },
+            text = { Text("Are you sure you want to log out?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                    }
+                ) {
+                    Text("Logout", color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogoutDialog = false }) {
+                    Text("Cancel")
                 }
             }
         )

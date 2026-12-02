@@ -15,13 +15,47 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.zerotrust.attendance.data.AttendanceApiClient
+import com.zerotrust.attendance.data.AttendanceCourse
+import com.zerotrust.attendance.data.AttendanceRecord
+import com.zerotrust.attendance.data.CreatedAttendanceSession
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun TeacherDashboard() {
+fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var showCreateDialog by remember { mutableStateOf(false) }
     var showClassesDialog by remember { mutableStateOf(false) }
     var showRecordsDialog by remember { mutableStateOf(false) }
+    var showLogoutDialog by remember { mutableStateOf(false) }
+    var courses by remember { mutableStateOf<List<AttendanceCourse>>(emptyList()) }
+    var selectedCourseId by remember { mutableStateOf("") }
+    var durationText by remember { mutableStateOf("10") }
+    var courseMenuExpanded by remember { mutableStateOf(false) }
+    var lastSession by remember { mutableStateOf<CreatedAttendanceSession?>(null) }
+    var records by remember { mutableStateOf<List<AttendanceRecord>>(emptyList()) }
+    var isWorking by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf("") }
+    var showSessionCode by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(idToken, membershipId) {
+        isWorking = true
+        try {
+            courses = withContext(Dispatchers.IO) {
+                AttendanceApiClient.listCourses(idToken, membershipId)
+            }
+            if (selectedCourseId.isBlank()) selectedCourseId = courses.firstOrNull()?.id.orEmpty()
+        } catch (error: Exception) {
+            statusMessage = error.message ?: "Could not load your assigned classes."
+        } finally {
+            isWorking = false
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -30,13 +64,23 @@ fun TeacherDashboard() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp, vertical = 24.dp)
     ) {
-        Text(
-            "TEACHER PORTAL",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp,
-            color = colors.primary
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "TEACHER PORTAL",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                color = colors.primary
+            )
+
+            TextButton(onClick = { showLogoutDialog = true }) {
+                Text("Logout", color = colors.error)
+            }
+        }
 
         Spacer(Modifier.height(12.dp))
 
@@ -74,7 +118,7 @@ fun TeacherDashboard() {
         ) {
             TeacherStatCard(
                 title = "Active Sessions",
-                value = "0",
+                value = if (lastSession == null) "0" else "1",
                 symbol = "●",
                 accent = Color(0xFF159B7B),
                 modifier = Modifier.weight(1f)
@@ -134,7 +178,10 @@ fun TeacherDashboard() {
                 Spacer(Modifier.height(18.dp))
 
                 Button(
-                    onClick = { showCreateDialog = true },
+                    onClick = {
+                        statusMessage = ""
+                        showCreateDialog = true
+                    },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.surface,
                         contentColor = colors.primary
@@ -223,14 +270,14 @@ fun TeacherDashboard() {
 
                 Column {
                     Text(
-                        "No active sessions",
+                        if (lastSession == null) "No active sessions" else "Session code: ${lastSession?.code}",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         color = colors.onSurface
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Your active classroom sessions will appear here.",
+                        if (lastSession == null) "Create a session for an assigned class to get started." else "Share this code with students. It expires at ${lastSession?.expiresAt}.",
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant
                     )
@@ -256,22 +303,106 @@ fun TeacherDashboard() {
         Spacer(Modifier.height(12.dp))
     }
 
-    // Temporary dialogs until backend integration
+    // Session creation calls the backend and displays its one-time code.
     if (showCreateDialog) {
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
             title = { Text("Create Attendance Session") },
             text = {
-                Text(
-                    "Session creation will be connected to the backend. " +
-                            "The secure attendance code will be generated by the server."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (courses.isEmpty()) {
+                        Text("No class is assigned to your account yet. Ask your college administrator to add a course and assign you as its teacher.")
+                    } else {
+                        Box {
+                            OutlinedButton(onClick = { courseMenuExpanded = true }) {
+                                Text(courses.firstOrNull { it.id == selectedCourseId }?.name ?: "Choose a class")
+                            }
+                            DropdownMenu(
+                                expanded = courseMenuExpanded,
+                                onDismissRequest = { courseMenuExpanded = false },
+                            ) {
+                                courses.forEach { course ->
+                                    DropdownMenuItem(
+                                        text = { Text(course.name) },
+                                        onClick = {
+                                            selectedCourseId = course.id
+                                            courseMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = durationText,
+                            onValueChange = { durationText = it.filter(Char::isDigit).take(3) },
+                            label = { Text("Duration (minutes, 1–120)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                        )
+                    }
+                    if (statusMessage.isNotBlank()) {
+                        Text(statusMessage, color = MaterialTheme.colorScheme.error)
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = { showCreateDialog = false }) {
-                    Text("OK")
+                Button(
+                    enabled = courses.isNotEmpty() && !isWorking,
+                    onClick = {
+                        val duration = durationText.toIntOrNull()
+                        if (duration == null || duration !in 1..120) {
+                            statusMessage = "Enter a duration from 1 to 120 minutes."
+                        } else {
+                            scope.launch {
+                                isWorking = true
+                                statusMessage = ""
+                                try {
+                                    lastSession = withContext(Dispatchers.IO) {
+                                        AttendanceApiClient.createSession(
+                                            idToken, membershipId, selectedCourseId, duration,
+                                        )
+                                    }
+                                    showCreateDialog = false
+                                    showSessionCode = true
+                                } catch (error: Exception) {
+                                    statusMessage = error.message ?: "Could not create the session."
+                                } finally {
+                                    isWorking = false
+                                }
+                            }
+                        }
+                    },
+                ) {
+                    if (isWorking) CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    else Text("Start session")
                 }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
             }
+        )
+    }
+
+    if (showSessionCode && lastSession != null) {
+        AlertDialog(
+            onDismissRequest = { showSessionCode = false },
+            title = { Text("Share this attendance code") },
+            text = {
+                Column {
+                    Text(courses.firstOrNull { it.id == lastSession?.courseId }?.name.orEmpty())
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        lastSession?.code.orEmpty(),
+                        fontSize = 36.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text("Expires: ${lastSession?.expiresAt}")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSessionCode = false }) { Text("Done") }
+            },
         )
     }
 
@@ -280,7 +411,8 @@ fun TeacherDashboard() {
             onDismissRequest = { showClassesDialog = false },
             title = { Text("Assigned Classes") },
             text = {
-                Text("Your assigned classes will appear here after backend integration.")
+                if (courses.isEmpty()) Text("No courses are assigned to you yet.")
+                else Column { courses.forEach { Text("${it.name} (${it.code})") } }
             },
             confirmButton = {
                 TextButton(onClick = { showClassesDialog = false }) {
@@ -295,11 +427,75 @@ fun TeacherDashboard() {
             onDismissRequest = { showRecordsDialog = false },
             title = { Text("Attendance Records") },
             text = {
-                Text("Attendance reports will appear here after backend integration.")
+                Column {
+                    if (lastSession == null) {
+                        Text("Create a session first to view attendance records.")
+                    } else if (records.isEmpty()) {
+                        Text("No students have checked in for the latest session yet.")
+                    } else {
+                        records.forEach { record ->
+                            Text("${record.studentName} · ${record.studentEmail}")
+                        }
+                    }
+                    if (statusMessage.isNotBlank()) Text(statusMessage, color = MaterialTheme.colorScheme.error)
+                }
             },
             confirmButton = {
-                TextButton(onClick = { showRecordsDialog = false }) {
-                    Text("OK")
+                Row {
+                    if (lastSession != null) {
+                        TextButton(
+                            enabled = !isWorking,
+                            onClick = {
+                                scope.launch {
+                                    isWorking = true
+                                    try {
+                                        records = withContext(Dispatchers.IO) {
+                                            AttendanceApiClient.listRecords(
+                                                idToken, membershipId, lastSession!!.id,
+                                            )
+                                        }
+                                        statusMessage = ""
+                                    } catch (error: Exception) {
+                                        statusMessage = error.message ?: "Could not refresh attendance records."
+                                    } finally {
+                                        isWorking = false
+                                    }
+                                }
+                            },
+                        ) { Text("Refresh") }
+                    }
+                    TextButton(onClick = { showRecordsDialog = false }) { Text("Done") }
+                }
+            }
+        )
+    }
+
+    if (showLogoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogoutDialog = false },
+            title = {
+                Text("Confirm Logout")
+            },
+            text = {
+                Text("Are you sure you want to log out?")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                        onLogout()
+                    }
+                ) {
+                    Text("Logout", color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showLogoutDialog = false
+                    }
+                ) {
+                    Text("Cancel")
                 }
             }
         )

@@ -1,18 +1,18 @@
-plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-    id("com.google.gms.google-services")
-}
-
-val backendBaseUrl = providers.gradleProperty("backendBaseUrl")
-    .orElse("http://10.0.2.2:5000/")
-    .get()
-
-android {
-    namespace = "com.zerotrust.attendance"
-    compileSdk {
-        version = release(37)
+    plugins {
+        alias(libs.plugins.android.application)
+        alias(libs.plugins.kotlin.compose)
+        id("com.google.gms.google-services")
     }
+
+    val backendBaseUrl = providers.gradleProperty("backendBaseUrl")
+        .orElse("https://zero-trust-attendance.onrender.com/")
+        .get()
+
+    android {
+        namespace = "com.zerotrust.attendance"
+        compileSdk {
+            version = release(37)
+        }
 
     defaultConfig {
         applicationId = "com.zerotrust.attendance"

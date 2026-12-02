@@ -9,7 +9,9 @@ from app.middleware.authorization import require_membership
 from app.services.attendance_service import (
     AttendanceError,
     create_session,
+    list_active_sessions,
     list_courses,
+    list_session_records,
     mark_attendance as record_attendance,
 )
 
@@ -27,6 +29,28 @@ def get_available_courses():
         return jsonify({"error": "Attendance service unavailable"}), 503
 
     return jsonify({"courses": courses}), 200
+
+
+@attendance_bp.route("/sessions/active", methods=["GET"])
+@require_authentication
+@require_membership("STUDENT")
+def get_active_sessions():
+    try:
+        sessions = list_active_sessions(g.institution_membership)
+    except Exception:
+        return jsonify({"error": "Attendance service unavailable"}), 503
+    return jsonify({"sessions": sessions}), 200
+
+
+@attendance_bp.route("/sessions/<uuid:session_id>/records", methods=["GET"])
+@require_authentication
+@require_membership("TEACHER", "ADMIN")
+def get_session_records(session_id):
+    try:
+        records = list_session_records(g.institution_membership, str(session_id))
+    except Exception:
+        return jsonify({"error": "Attendance service unavailable"}), 503
+    return jsonify({"records": records}), 200
 
 
 @attendance_bp.route("/sessions", methods=["POST"])

@@ -51,3 +51,17 @@ The initial slice does not yet implement the pending HMAC canonicalization,
 nonce issuance/consumption, or rate-limiting decisions documented in
 `security/docs/integration_contract.md`. Treat the six-digit code as a session
 join code, not as proof of physical presence or a complete production protocol.
+
+## Student app flow
+
+`GET /attendance/sessions/active` returns unexpired sessions for the selected
+student membership's enrolled courses. Supply the membership ID in
+`X-Institution-Membership-ID`. The student then submits the chosen session ID,
+the six-digit code, and a device identifier to `POST /attendance/mark`.
+
+## Teacher attendance list
+
+`GET /attendance/sessions/{session_id}/records` returns the records for a
+session. Supply the membership ID in `X-Institution-Membership-ID`. Teachers
+can read sessions for courses assigned to them; admins can read sessions for
+their institution.
