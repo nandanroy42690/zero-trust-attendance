@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: zerotrust-classroom-attendance-api
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    preDeployCommand: python -m app.db_cli migrate
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    healthCheckPath: /
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FLASK_DEBUG
+        value: "false"
+      - key: FIREBASE_PROJECT_ID
+        value: zerotrust-classroom-attendance
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: DATABASE_URL
+        sync: false

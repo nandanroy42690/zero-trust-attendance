@@ -19,6 +19,7 @@ class Config:
         "FIREBASE_SERVICE_ACCOUNT",
         "secrets/firebase-service-account.json"
     )
+    FIREBASE_SERVICE_ACCOUNT_JSON = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON")
 
     SECURITY_LIBRARY_PATH = os.environ.get("SECURITY_LIBRARY_PATH")
 

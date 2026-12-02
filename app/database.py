@@ -14,26 +14,40 @@ def init_database(app):
 
     config = app.config
 
+    database_url = config.get("DATABASE_URL")
+    if database_url:
+        # Neon commonly supplies postgres://; SQLAlchemy's psycopg 3 driver
+        # uses the postgresql+psycopg URL scheme.
+        if database_url.startswith("postgres://"):
+            database_url = "postgresql+psycopg://" + database_url[len("postgres://"):]
+        elif database_url.startswith("postgresql://"):
+            database_url = "postgresql+psycopg://" + database_url[len("postgresql://"):]
+        engine_url = database_url
+    else:
+        engine_url = None
+
     username = config.get("DB_USER")
     password = config.get("DB_PASSWORD")
     host = config.get("DB_HOST", "localhost")
     port = int(config.get("DB_PORT", 5432))
     database = config.get("DB_NAME", "zero_trust_attendance_dev")
 
-    if not username or not password:
-        raise RuntimeError("DB_USER or DB_PASSWORD is not configured.")
-
-    database_url = URL.create(
-        drivername="postgresql+psycopg",
-        username=username,
-        password=password,
-        host=host,
-        port=port,
-        database=database,
-    )
+    if engine_url is None:
+        if not username or not password:
+            raise RuntimeError(
+                "Configure DATABASE_URL or both DB_USER and DB_PASSWORD."
+            )
+        engine_url = URL.create(
+            drivername="postgresql+psycopg",
+            username=username,
+            password=password,
+            host=host,
+            port=port,
+            database=database,
+        )
 
     _engine = create_engine(
-        database_url,
+        engine_url,
         poolclass=QueuePool,
         pool_pre_ping=True,
         pool_size=5,
