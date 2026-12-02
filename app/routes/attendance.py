@@ -2,7 +2,7 @@
 
 import uuid
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from app.middleware.authentication import require_authentication
 from app.middleware.authorization import require_membership
@@ -26,6 +26,7 @@ def get_available_courses():
     try:
         courses = list_courses(g.institution_membership)
     except Exception:
+        current_app.logger.exception("Failed to list active attendance courses")
         return jsonify({"error": "Attendance service unavailable"}), 503
 
     return jsonify({"courses": courses}), 200
@@ -38,6 +39,7 @@ def get_active_sessions():
     try:
         sessions = list_active_sessions(g.institution_membership)
     except Exception:
+        current_app.logger.exception("Failed to list active student sessions")
         return jsonify({"error": "Attendance service unavailable"}), 503
     return jsonify({"sessions": sessions}), 200
 
@@ -49,6 +51,7 @@ def get_session_records(session_id):
     try:
         records = list_session_records(g.institution_membership, str(session_id))
     except Exception:
+        current_app.logger.exception("Failed to list session attendance records")
         return jsonify({"error": "Attendance service unavailable"}), 503
     return jsonify({"records": records}), 200
 
@@ -76,6 +79,7 @@ def create_attendance_session():
     except AttendanceError as error:
         return jsonify({"error": error.message}), error.status_code
     except Exception:
+        current_app.logger.exception("Failed to create attendance session")
         return jsonify({"error": "Attendance service unavailable"}), 503
 
     return jsonify({"session": created}), 201
@@ -110,6 +114,7 @@ def mark_student_attendance():
     except AttendanceError as error:
         return jsonify({"error": error.message}), error.status_code
     except Exception:
+        current_app.logger.exception("Failed to record student attendance")
         return jsonify({"error": "Attendance service unavailable"}), 503
 
     return jsonify({"attendance": record}), 201

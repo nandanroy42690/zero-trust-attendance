@@ -173,9 +173,9 @@ def create_session(membership, course_id, duration_minutes):
         if not course:
             raise AttendanceError(404, "Active course not found or not assigned to this teacher")
 
-        from app.services.security_service import create_attendance_code
-
-        code = create_attendance_code()
+        # Python's secrets module uses the operating system CSPRNG and works
+        # on Render without requiring the optional native C library build.
+        code = f"{secrets.randbelow(1_000_000):06d}"
         result = session.execute(_INSERT_SESSION_SQL, {
             "institution_id": membership["institution_id"],
             "course_id": course_id,
