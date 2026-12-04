@@ -162,6 +162,8 @@ def list_courses(membership):
 
 def create_session(membership, course_id, duration_minutes):
     """Create an attendance session for an assigned course (or admin)."""
+    if isinstance(duration_minutes, bool) or duration_minutes != 1:
+        raise AttendanceError(400, "Attendance sessions must last exactly 1 minute")
     session = get_tenant_session(membership["institution_id"])
     try:
         course = session.execute(_AUTHORIZED_COURSE_SQL, {

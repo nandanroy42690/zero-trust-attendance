@@ -15,8 +15,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import com.zerotrust.attendance.data.AttendanceApiClient
 import com.zerotrust.attendance.data.AttendanceCourse
 import com.zerotrust.attendance.data.AttendanceRecord
@@ -34,7 +32,6 @@ fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
     var showLogoutDialog by remember { mutableStateOf(false) }
     var courses by remember { mutableStateOf<List<AttendanceCourse>>(emptyList()) }
     var selectedCourseId by remember { mutableStateOf("") }
-    var durationText by remember { mutableStateOf("10") }
     var courseMenuExpanded by remember { mutableStateOf(false) }
     var lastSession by remember { mutableStateOf<CreatedAttendanceSession?>(null) }
     var records by remember { mutableStateOf<List<AttendanceRecord>>(emptyList()) }
@@ -332,13 +329,7 @@ fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
                                 }
                             }
                         }
-                        OutlinedTextField(
-                            value = durationText,
-                            onValueChange = { durationText = it.filter(Char::isDigit).take(3) },
-                            label = { Text("Duration (minutes, 1–120)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                        )
+                        Text("This attendance code is valid for 1 minute.")
                     }
                     if (statusMessage.isNotBlank()) {
                         Text(statusMessage, color = MaterialTheme.colorScheme.error)
@@ -349,26 +340,21 @@ fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
                 Button(
                     enabled = courses.isNotEmpty() && !isWorking,
                     onClick = {
-                        val duration = durationText.toIntOrNull()
-                        if (duration == null || duration !in 1..120) {
-                            statusMessage = "Enter a duration from 1 to 120 minutes."
-                        } else {
-                            scope.launch {
-                                isWorking = true
-                                statusMessage = ""
-                                try {
-                                    lastSession = withContext(Dispatchers.IO) {
-                                        AttendanceApiClient.createSession(
-                                            idToken, membershipId, selectedCourseId, duration,
-                                        )
-                                    }
-                                    showCreateDialog = false
-                                    showSessionCode = true
-                                } catch (error: Exception) {
-                                    statusMessage = error.message ?: "Could not create the session."
-                                } finally {
-                                    isWorking = false
+                        scope.launch {
+                            isWorking = true
+                            statusMessage = ""
+                            try {
+                                lastSession = withContext(Dispatchers.IO) {
+                                    AttendanceApiClient.createSession(
+                                        idToken, membershipId, selectedCourseId, 1,
+                                    )
                                 }
+                                showCreateDialog = false
+                                showSessionCode = true
+                            } catch (error: Exception) {
+                                statusMessage = error.message ?: "Could not create the session."
+                            } finally {
+                                isWorking = false
                             }
                         }
                     },
@@ -503,7 +489,7 @@ fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
 }
 
 private fun formatSessionExpiry(value: String): String = try {
-    java.time.format.DateTimeFormatter.ofPattern("h:mm a")
+    java.time.format.DateTimeFormatter.ofPattern("h:mm:ss a")
         .withZone(java.time.ZoneId.systemDefault())
         .format(java.time.Instant.parse(value))
 } catch (_: Exception) {

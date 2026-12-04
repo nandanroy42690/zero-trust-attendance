@@ -17,7 +17,7 @@ ZeroTrust is a classroom attendance prototype with three app roles. The stronges
 
 1. **Introduce the problem (30 sec).** Explain that the app records attendance through short-lived, teacher-created session codes rather than a permanent classroom code.
 2. **Show sign-in and roles (45 sec).** Sign in as the teacher and point out that the app verifies the account with Firebase and then checks the institution membership and role with the backend.
-3. **Start a class session (60 sec).** Tap **Create Session**, choose the assigned course, leave the duration at 10 minutes, and start it. Show the six-digit code and its expiry time. Share the code verbally with the student device.
+3. **Start a class session (60 sec).** Tap **Create Session**, choose the assigned course, and start it. The six-digit code expires after exactly one minute; share it verbally with the student device and submit promptly.
 4. **Record attendance (60 sec).** Sign in as the enrolled student, tap **Enter Attendance Code**, choose the matching class entry (check its expiry if more than one session is listed), enter the code, and submit. Show the success message.
 5. **Verify the record (45 sec).** Return to the teacher account, open **Attendance Records**, and tap **Refresh**. Show the student record. Submitting a second time for the same session should be rejected as already recorded.
 6. **Explain the design (60 sec).** Walk through the architecture below and the security checks that protect session creation and attendance submission.
@@ -44,7 +44,7 @@ The C library is compiled in the Docker image and called by the Python service; 
 
 - The backend authenticates Firebase ID tokens and checks the caller's active institution membership and role.
 - Only an assigned teacher (or institution admin) can create a session for a course.
-- A session has a six-digit code and an expiry; the API allows durations from 1 to 120 minutes.
+- A session has a six-digit code that expires after exactly one minute. This limits the time available to forward it, while enrollment checks still determine who can record attendance.
 - The database stores a SHA-256 hash of the attendance code, not the plain code.
 - A student must be actively enrolled in the session's course. Attendance can be recorded only once per student per session.
 - Attendance queries are scoped to the institution.

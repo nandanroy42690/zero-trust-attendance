@@ -477,7 +477,7 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
 
 private fun formatSessionExpiry(value: String): String = try {
     val instant = Instant.parse(value)
-    DateTimeFormatter.ofPattern("h:mm a")
+    DateTimeFormatter.ofPattern("h:mm:ss a")
         .withZone(ZoneId.systemDefault())
         .format(instant)
 } catch (_: Exception) {

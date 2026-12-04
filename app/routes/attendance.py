@@ -70,9 +70,9 @@ def create_attendance_session():
     except (TypeError, ValueError, AttributeError):
         return jsonify({"error": "A valid course_id is required"}), 400
 
-    duration = data.get("duration_minutes", 10)
-    if not isinstance(duration, int) or isinstance(duration, bool) or not 1 <= duration <= 120:
-        return jsonify({"error": "duration_minutes must be an integer from 1 to 120"}), 400
+    duration = data.get("duration_minutes", 1)
+    if not isinstance(duration, int) or isinstance(duration, bool) or duration != 1:
+        return jsonify({"error": "Attendance sessions must last exactly 1 minute"}), 400
 
     try:
         created = create_session(g.institution_membership, course_id, duration)
