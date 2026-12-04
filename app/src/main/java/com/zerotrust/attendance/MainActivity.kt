@@ -17,10 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -93,25 +91,10 @@ fun AppRoot(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(7.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.zerotrust_logo_original),
-                                contentDescription = "ZeroTrust logo",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer(scaleX = 2.6f, scaleY = 2.6f),
-                                contentScale = ContentScale.FillBounds,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(text = "ZeroTrust", fontWeight = FontWeight.Bold)
-                    }
+                    Text(
+                        text = "ZeroTrust",
+                        fontWeight = FontWeight.Bold
+                    )
                 },
                 actions = {
                     Box {
