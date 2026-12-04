@@ -117,16 +117,16 @@ fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             TeacherStatCard(
-                title = "Active Sessions",
-                value = if (lastSession == null) "0" else "1",
+                title = "Latest Session",
+                value = if (lastSession == null) "None" else "Active",
                 symbol = "●",
                 accent = Color(0xFF159B7B),
                 modifier = Modifier.weight(1f)
             )
 
             TeacherStatCard(
-                title = "Total Students",
-                value = "0",
+                title = "Students checked in",
+                value = if (lastSession == null) "—" else records.size.toString(),
                 symbol = "♟",
                 accent = Color(0xFF5278F5),
                 modifier = Modifier.weight(1f)
@@ -229,7 +229,7 @@ fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
 
         Spacer(Modifier.height(24.dp))
 
-        // Active session placeholder
+        // Current session status
         Text(
             "SESSION STATUS",
             fontSize = 12.sp,
@@ -397,7 +397,7 @@ fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    Text("Expires: ${lastSession?.expiresAt}")
+                    Text("Expires: ${formatSessionExpiry(lastSession?.expiresAt.orEmpty())}")
                 }
             },
             confirmButton = {
@@ -500,6 +500,14 @@ fun TeacherDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
             }
         )
     }
+}
+
+private fun formatSessionExpiry(value: String): String = try {
+    java.time.format.DateTimeFormatter.ofPattern("h:mm a")
+        .withZone(java.time.ZoneId.systemDefault())
+        .format(java.time.Instant.parse(value))
+} catch (_: Exception) {
+    value
 }
 
 @Composable

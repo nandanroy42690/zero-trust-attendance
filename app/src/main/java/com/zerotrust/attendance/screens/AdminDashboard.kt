@@ -20,10 +20,6 @@ import androidx.compose.ui.unit.sp
 fun AdminDashboard(onLogout: () -> Unit) {
     val colors = MaterialTheme.colorScheme
 
-    var showStudents by remember { mutableStateOf(false) }
-    var showTeachers by remember { mutableStateOf(false) }
-    var showReports by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -70,104 +66,8 @@ fun AdminDashboard(onLogout: () -> Unit) {
 
         Spacer(Modifier.height(26.dp))
 
-        // Institution overview
         Text(
-            "INSTITUTION OVERVIEW",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.5.sp,
-            color = colors.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            AdminStatCard(
-                title = "Students",
-                value = "0",
-                symbol = "♟",
-                accent = Color(0xFF5278F5),
-                modifier = Modifier.weight(1f)
-            )
-
-            AdminStatCard(
-                title = "Teachers",
-                value = "0",
-                symbol = "♙",
-                accent = Color(0xFF159B7B),
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        AdminStatCard(
-            title = "Attendance Sessions",
-            value = "0",
-            symbol = "▤",
-            accent = Color(0xFF9464D5),
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(28.dp))
-
-        // Management section
-        Text(
-            "INSTITUTION MANAGEMENT",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.5.sp,
-            color = colors.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        AdminActionCard(
-            title = "Manage Students",
-            description = "View and manage student accounts",
-            symbol = "♟",
-            accent = Color(0xFF5278F5),
-            onClick = { showStudents = true }
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        AdminActionCard(
-            title = "Manage Teachers",
-            description = "View and manage teacher accounts",
-            symbol = "♙",
-            accent = Color(0xFF159B7B),
-            onClick = { showTeachers = true }
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        AdminActionCard(
-            title = "Attendance Reports",
-            description = "Review institution attendance statistics",
-            symbol = "▥",
-            accent = Color(0xFF9464D5),
-            onClick = { showReports = true }
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        AdminActionCard(
-            title = "Institution Settings",
-            description = "Configure institution-level settings",
-            symbol = "⚙",
-            accent = Color(0xFFE49A35),
-            onClick = { showSettings = true }
-        )
-
-        Spacer(Modifier.height(26.dp))
-
-        // System status
-        Text(
-            "SYSTEM STATUS",
+            "ADMIN ACCESS",
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.5.sp,
@@ -199,14 +99,14 @@ fun AdminDashboard(onLogout: () -> Unit) {
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("◈", fontSize = 22.sp, color = colors.onSurfaceVariant)
+                    Text("✓", fontSize = 22.sp, color = colors.primary)
                 }
 
                 Spacer(Modifier.width(14.dp))
 
                 Column {
                     Text(
-                        "Backend connection pending",
+                        "Administrator account active",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.onSurface
@@ -215,7 +115,7 @@ fun AdminDashboard(onLogout: () -> Unit) {
                     Spacer(Modifier.height(4.dp))
 
                     Text(
-                        "Live institution data will appear after integration.",
+                        "Use the college administration process to manage memberships and courses.",
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant
                     )
@@ -243,40 +143,6 @@ fun AdminDashboard(onLogout: () -> Unit) {
         Spacer(Modifier.height(12.dp))
     }
 
-    // Temporary dialogs until backend integration
-
-    if (showStudents) {
-        AdminInfoDialog(
-            title = "Manage Students",
-            message = "Student account management will be available after backend integration.",
-            onDismiss = { showStudents = false }
-        )
-    }
-
-    if (showTeachers) {
-        AdminInfoDialog(
-            title = "Manage Teachers",
-            message = "Teacher account management will be available after backend integration.",
-            onDismiss = { showTeachers = false }
-        )
-    }
-
-    if (showReports) {
-        AdminInfoDialog(
-            title = "Attendance Reports",
-            message = "Institution-wide attendance reports will appear here after backend integration.",
-            onDismiss = { showReports = false }
-        )
-    }
-
-    if (showSettings) {
-        AdminInfoDialog(
-            title = "Institution Settings",
-            message = "Institution configuration will be available after backend integration.",
-            onDismiss = { showSettings = false }
-        )
-    }
-
     if (showLogoutDialog) {
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
@@ -299,144 +165,4 @@ fun AdminDashboard(onLogout: () -> Unit) {
             }
         )
     }
-}
-
-@Composable
-private fun AdminStatCard(
-    title: String,
-    value: String,
-    symbol: String,
-    accent: Color,
-    modifier: Modifier = Modifier
-) {
-    val colors = MaterialTheme.colorScheme
-
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = colors.surface
-        ),
-        elevation = CardDefaults.cardElevation(2.dp)
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(
-                        accent.copy(alpha = 0.13f),
-                        RoundedCornerShape(12.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(symbol, fontSize = 20.sp, color = accent)
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            Text(
-                value,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                title,
-                fontSize = 12.sp,
-                color = colors.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun AdminActionCard(
-    title: String,
-    description: String,
-    symbol: String,
-    accent: Color,
-    onClick: () -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-
-    Card(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                1.dp,
-                colors.outlineVariant.copy(alpha = 0.5f),
-                RoundedCornerShape(18.dp)
-            ),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = colors.surface
-        ),
-        elevation = CardDefaults.cardElevation(1.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(17.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(
-                        accent.copy(alpha = 0.12f),
-                        RoundedCornerShape(14.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(symbol, fontSize = 22.sp, color = accent)
-            }
-
-            Spacer(Modifier.width(15.dp))
-
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface
-                )
-
-                Spacer(Modifier.height(4.dp))
-
-                Text(
-                    description,
-                    fontSize = 12.sp,
-                    color = colors.onSurfaceVariant
-                )
-            }
-
-            Text(
-                "›",
-                fontSize = 28.sp,
-                color = accent
-            )
-        }
-    }
-}
-
-@Composable
-private fun AdminInfoDialog(
-    title: String,
-    message: String,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("OK")
-            }
-        }
-    )
 }

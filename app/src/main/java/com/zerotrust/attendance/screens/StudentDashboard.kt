@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zerotrust.attendance.data.ActiveAttendanceSession
 import com.zerotrust.attendance.data.AttendanceApiClient
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,12 +57,6 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
             isLoadingSessions = false
         }
     }
-
-    // Summary metrics are populated in a later reporting slice.
-    val attendancePercentage = 0
-    val presentCount = 0
-    val absentCount = 0
-    val totalClasses = presentCount + absentCount
 
     Column(
         modifier = Modifier
@@ -136,14 +133,14 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = "$attendancePercentage%",
-                            fontSize = 42.sp,
+                        text = "—",
+                        fontSize = 42.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.onPrimaryContainer
                         )
 
                         Text(
-                            text = "Attendance percentage",
+                            text = "Reporting not available",
                             fontSize = 13.sp,
                             color = colors.onPrimaryContainer.copy(
                                 alpha = 0.8f
@@ -152,7 +149,7 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
                     }
 
                     CircularProgressIndicator(
-                        progress = { attendancePercentage / 100f },
+                        progress = { 0f },
                         modifier = Modifier.size(62.dp),
                         strokeWidth = 7.dp,
                         color = colors.primary,
@@ -171,7 +168,7 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = "Your attendance statistics will appear here.",
+                    text = "Your college has not enabled attendance reports yet.",
                     fontSize = 12.sp,
                     color = colors.onPrimaryContainer.copy(alpha = 0.8f)
                 )
@@ -179,44 +176,6 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
         }
 
         Spacer(Modifier.height(22.dp))
-
-        // Statistics
-        Text(
-            text = "Attendance Statistics",
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Bold,
-            color = colors.onBackground
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            StatisticCard(
-                title = "Present",
-                value = presentCount.toString(),
-                modifier = Modifier.weight(1f),
-                accent = colors.primary
-            )
-
-            StatisticCard(
-                title = "Absent",
-                value = absentCount.toString(),
-                modifier = Modifier.weight(1f),
-                accent = colors.error
-            )
-
-            StatisticCard(
-                title = "Total",
-                value = totalClasses.toString(),
-                modifier = Modifier.weight(1f),
-                accent = colors.tertiary
-            )
-        }
-
-        Spacer(Modifier.height(28.dp))
 
         // Mark attendance section
         Text(
@@ -312,23 +271,10 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
         Spacer(Modifier.height(12.dp))
 
         QuickAccessCard(
-            title = "Attendance History",
-            description = "View your previous attendance records",
+            title = "Attendance reports",
+            description = "Reports will appear when your college enables them",
             symbol = "◷",
-            onClick = {
-                showInfoDialog = "Attendance History"
-            }
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        QuickAccessCard(
-            title = "My Subjects",
-            description = "View enrolled subjects and attendance",
-            symbol = "▤",
-            onClick = {
-                showInfoDialog = "My Subjects"
-            }
+            onClick = { showInfoDialog = "Attendance reports are not available yet." }
         )
 
         Spacer(Modifier.height(28.dp))
@@ -385,11 +331,14 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
                                         selected = selectedSessionId == session.id,
                                         onClick = { selectedSessionId = session.id },
                                     )
-                                    Text(
-                                        session.courseName,
-                                        modifier = Modifier.weight(1f),
-                                        fontSize = 14.sp,
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(session.courseName, fontSize = 14.sp)
+                                        Text(
+                                            "Expires ${formatSessionExpiry(session.expiresAt)}",
+                                            fontSize = 11.sp,
+                                            color = colors.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
@@ -476,7 +425,7 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
         )
     }
 
-    // Placeholder dialogs for future screens
+    // Reports are not yet provided by the attendance API.
     if (showInfoDialog.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = {
@@ -487,7 +436,7 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
             },
             text = {
                 Text(
-                    "This feature will be connected when the relevant screens and backend APIs are implemented."
+                    showInfoDialog
                 )
             },
             confirmButton = {
@@ -526,51 +475,13 @@ fun StudentDashboard(idToken: String, membershipId: String, onLogout: () -> Unit
     }
 }
 
-@Composable
-private fun StatisticCard(
-    title: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    accent: androidx.compose.ui.graphics.Color
-) {
-    val colors = MaterialTheme.colorScheme
-
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = colors.surface
-        ),
-        elevation = CardDefaults.cardElevation(1.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(
-                        accent,
-                        RoundedCornerShape(50)
-                    )
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            Text(
-                text = value,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface
-            )
-
-            Text(
-                text = title,
-                fontSize = 11.sp,
-                color = colors.onSurfaceVariant
-            )
-        }
-    }
+private fun formatSessionExpiry(value: String): String = try {
+    val instant = Instant.parse(value)
+    DateTimeFormatter.ofPattern("h:mm a")
+        .withZone(ZoneId.systemDefault())
+        .format(instant)
+} catch (_: Exception) {
+    value
 }
 
 @Composable
