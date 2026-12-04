@@ -5,7 +5,7 @@
     }
 
     val backendBaseUrl = providers.gradleProperty("backendBaseUrl")
-        .orElse("https://zero-trust-attendance.onrender.com/")
+        .orElse("https://zero-trust-attendance-1.onrender.com/")
         .get()
 
     android {
